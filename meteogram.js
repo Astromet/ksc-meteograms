@@ -1,6 +1,5 @@
 // KSC time-height meteograms: GFS, ECMWF, UKMET, ICON, GEM and HRRR from Open-Meteo.
-// RH >=70/80/90% shaded, isotherms +5..-20 C (0 C blue), wind barbs colored by speed, red NOW line,
-// magenta lines for scheduled KSC/CCSFS launches (opts.launches).
+// RH >=70/80/90% shaded, isotherms +5..-20 C (0 C blue), wind barbs colored by speed, red NOW line.
 async function buildMeteogram(opts) {
   const o = Object.assign({ lat: 28.4676, lon: -80.5668, site: 'KXMR', name: 'Cape Canaveral SFS', days: 7, W: 1600, H: 900, model: 'gfs' }, opts || {});
   const MODELS = {
@@ -161,36 +160,6 @@ async function buildMeteogram(opts) {
     c.fillStyle = '#fff'; c.fillRect(xn - lw / 2, Y1 - 25, lw, 23);
     c.strokeStyle = '#e00000'; c.lineWidth = 1.5; c.strokeRect(xn - lw / 2, Y1 - 25, lw, 23);
     c.fillStyle = '#e00000'; c.fillText('NOW', xn, Y1 - 4); c.restore();
-  }
-  // scheduled launches (KSC Visitor Complex schedule, incl. NET dates, as published by
-  // ksc-brief-graphics/ksc_launches.json): magenta lines, then name tags at top
-  const pad2 = n => String(n).padStart(2, '0');
-  const tags = [], lx0 = [];
-  for (const L0 of (o.launches || [])) {
-    const tl = new Date(L0.time).getTime();
-    if (!(tl >= tS && tl <= tE)) continue;
-    const xl = X0 + (X1 - X0) * (tl - tS) / (tE - tS);
-    lx0.push([xl, tl, L0.name]);
-    c.save(); c.strokeStyle = '#d4007a'; c.lineWidth = 4; c.setLineDash([]);
-    c.beginPath(); c.moveTo(xl, Y0); c.lineTo(xl, Y1); c.stroke(); c.restore();
-  }
-  for (const [xl, tl, name] of lx0) {
-    const d0 = new Date(tl);
-    const sub = `${pad2(d0.getUTCDate())}/${pad2(d0.getUTCHours())}${pad2(d0.getUTCMinutes())}Z`;
-    c.save();
-    c.font = 'bold 15px Arial'; const w1 = c.measureText(name).width;
-    c.font = '12px Arial'; const w2 = c.measureText(sub).width;
-    const w = Math.max(w1, w2) + 12, h = 36;
-    const bx = Math.min(Math.max(xl - w / 2, X0 + 2), X1 - w - 2); let row = 0;
-    while (tags.some(t => t.row === row && !(bx + w < t.x || bx > t.x + t.w))) row++;
-    const by = Y0 + 4 + row * (h + 4);
-    tags.push({ x: bx, w, row });
-    c.fillStyle = '#fff'; c.fillRect(bx, by, w, h);
-    c.strokeStyle = '#d4007a'; c.lineWidth = 1.5; c.strokeRect(bx, by, w, h);
-    c.fillStyle = '#d4007a'; c.textAlign = 'center'; c.textBaseline = 'top';
-    c.font = 'bold 15px Arial'; c.fillText(name, bx + w / 2, by + 3);
-    c.font = '12px Arial'; c.fillText(sub, bx + w / 2, by + 21);
-    c.restore();
   }
   c.strokeStyle = '#000'; c.lineWidth = 1.5; c.setLineDash([]); c.strokeRect(X0, Y0, X1 - X0, Y1 - Y0);
   c.fillStyle = '#000'; c.font = 'bold 13px Arial'; c.textAlign = 'right'; c.textBaseline = 'middle';

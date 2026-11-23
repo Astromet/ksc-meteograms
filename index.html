@@ -64,17 +64,10 @@ figure canvas{display:block;width:100%;min-width:900px;height:auto}
   <p class="note">RH ≥70/80/90% shaded green, isotherms +5 to −20 °C (0 °C in blue), wind barbs colored by speed, and the red <span class="now">NOW</span> line at the current time. Every chart is drawn in your browser from the newest run available when the page opens. All six models come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: <b>GFS</b> (NOAA), <b>ECMWF</b> IFS, <b>UKMET</b> (Met Office Global 10 km), <b>ICON</b> (DWD Global), <b>GEM</b> (Environment Canada Global) and <b>HRRR</b> (NOAA 3 km, 48 hours). Each chart uses the pressure levels that model provides.</p>
 </div>
 
-<script src="meteogram.js?v=20261123a"></script>
+<script src="meteogram.js?v=20261103b"></script>
 <script>
 const MODELS = ['gfs', 'ecmwf', 'ukmo', 'icon', 'gem', 'hrrr'];
 const cache = {};
-// scheduled launches, kept current by the KSC brief build (same github.io site, so no CORS)
-let launchesP = null;
-function launches() {
-  if (!launchesP) launchesP = fetch('https://astromet.github.io/ksc-brief-graphics/ksc_launches.json?t=' + Date.now(), { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : []).catch(() => []);
-  return launchesP;
-}
 const fig = document.getElementById('fig'), msg = document.getElementById('msg');
 const tabs = [...document.querySelectorAll('.tab')];
 const pad = n => String(n).padStart(2, '0');
@@ -82,7 +75,7 @@ let current = 'gfs';
 try { const k = localStorage.getItem('mg-model'); if (MODELS.includes(k)) current = k; } catch (e) {}
 
 function build(m) {
-  if (!cache[m]) cache[m] = launches().then(L => buildMeteogram({ model: m, W: 1600, H: 889, launches: L })).then(r => {
+  if (!cache[m]) cache[m] = buildMeteogram({ model: m, W: 1600, H: 889 }).then(r => {
     const len = r.hours >= 120 ? Math.round(r.hours / 24) + ' days' : r.hours + ' hours';
     document.getElementById('s-' + m).textContent = (r.run ? `${pad(r.run.getUTCHours())}Z run · ` : '') + len;
     return r;
@@ -116,7 +109,7 @@ document.querySelector('.bar').addEventListener('keydown', e => {
   const i = MODELS.indexOf(current), n = MODELS[(i + (e.key === 'ArrowRight' ? 1 : MODELS.length - 1)) % MODELS.length];
   show(n); document.getElementById('t-' + n).focus();
 });
-document.getElementById('refresh').addEventListener('click', () => { for (const k in cache) delete cache[k]; launchesP = null; stamp(); show(current).then(prefetch); });
+document.getElementById('refresh').addEventListener('click', () => { for (const k in cache) delete cache[k]; stamp(); show(current).then(prefetch); });
 async function prefetch() { for (const m of MODELS) if (m !== current) { try { await build(m); } catch (e) {} } }
 stamp(); show(current).then(prefetch);
 </script>
