@@ -27,6 +27,7 @@ MODELS = {
     "icon":  ("dwd-icon", "icon_global",                    "dwd_icon",                       FULL, 168, 3),
     "gem":   ("gem",      "gem_global",                     "cmc_gem_gdps_15km",              FULL, 168, 3),
     "hrrr":  ("gfs",      "ncep_hrrr_conus",                "ncep_hrrr_conus",                FULL, 48, 1),
+    "rrfs":  ("gfs",      "ncep_rrfs_conus",                "ncep_rrfs_conus",                FULL, 84, 3),
 }
 VARS = ["temperature", "relative_humidity", "wind_speed", "wind_direction", "geopotential_height"]
 UA = "ksc-meteograms run archive (github.com/Astromet/ksc-meteograms)"

@@ -1,4 +1,4 @@
-// KSC time-height meteograms: GFS, ECMWF, UKMET, ICON, GEM and HRRR from Open-Meteo.
+// KSC time-height meteograms: GFS, ECMWF, UKMET, ICON, GEM, HRRR and RRFS from Open-Meteo.
 // RH >=70/80/90% shaded, isotherms +5..-20 C (0 C blue), wind barbs colored by speed, red NOW line.
 async function buildMeteogram(opts) {
   const o = Object.assign({ lat: 28.4676, lon: -80.5668, site: 'KXMR', name: 'Cape Canaveral SFS', days: 7, W: 1600, H: 900, model: 'gfs' }, opts || {});
@@ -8,7 +8,8 @@ async function buildMeteogram(opts) {
     ukmo: { label: 'UKMET', api: 'forecast', mdl: 'ukmo_global_deterministic_10km', meta: 'ukmo_global_deterministic_10km', src: 'UK Met Office Global 10 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] },
     icon: { label: 'ICON', api: 'dwd-icon', mdl: 'icon_global', meta: 'dwd_icon', src: 'DWD ICON Global 13 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] },
     gem: { label: 'GEM', api: 'gem', mdl: 'gem_global', meta: 'cmc_gem_gdps_15km', src: 'ECCC GEM Global 15 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] },
-    hrrr: { label: 'HRRR', api: 'gfs', mdl: 'ncep_hrrr_conus', meta: 'ncep_hrrr_conus', src: 'NOAA HRRR 3 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] } };
+    hrrr: { label: 'HRRR', api: 'gfs', mdl: 'ncep_hrrr_conus', meta: 'ncep_hrrr_conus', src: 'NOAA HRRR 3 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] },
+    rrfs: { label: 'RRFS', api: 'gfs', mdl: 'ncep_rrfs_conus', meta: 'ncep_rrfs_conus', src: 'NOAA RRFS 3 km via Open-Meteo', L: [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150] } };
   const M = MODELS[o.model] || MODELS.gfs;
   let L = M.L;
   const ISO = [5, -5, -10, -15, -20];
