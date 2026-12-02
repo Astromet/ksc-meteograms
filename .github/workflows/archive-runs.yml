@@ -1,0 +1,43 @@
+name: Save model runs for the run menu
+
+# Every 30 minutes, save any new model run (scripts/archive_runs.py) to the `runs`
+# branch, keeping the latest 5 per model. The dashboard's run menu reads them from
+# raw.githubusercontent.com. The branch is rewritten as a single commit each time,
+# so it never builds up history.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-runs
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the saved runs
+        run: |
+          if git fetch --depth 1 origin runs; then
+            git worktree add --detach store FETCH_HEAD
+          else
+            mkdir store
+          fi
+      - name: Save new runs
+        run: python3 scripts/archive_runs.py store
+      - name: Publish to the runs branch
+        run: |
+          export GIT_DIR="$RUNNER_TEMP/runs.git" GIT_WORK_TREE="$PWD/store"
+          git init -q -b runs
+          git add -A
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Saved model runs $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" runs:runs

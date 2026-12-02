@@ -15,4 +15,6 @@ Live time-height meteograms for KXMR (Cape Canaveral SFS) from six models, drawn
 
 Shading: RH ≥70/80/90%. Isotherms +5 to −20 °C (0 °C blue). Wind barbs colored by speed. Red NOW line at the current time.
 
-No build step or scheduled job: `index.html` loads `meteogram.js`, which fetches the data and draws the chart.
+`index.html` loads `meteogram.js`, which fetches the newest run and draws the chart in the browser.
+
+**Earlier runs.** The **Run** menu (top right) shows the 4 runs before the latest. `.github/workflows/archive-runs.yml` runs `scripts/archive_runs.py` every 30 minutes: when a model has a new run it saves that run's data (the hours the chart draws) to the `runs` branch, keeping the latest 5 per model, and the page draws saved runs from there with the same code. The `runs` branch is rewritten as one commit each time, so it does not build up history. Models and levels in `archive_runs.py` must match `MODELS` in `meteogram.js`.

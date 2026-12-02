@@ -40,13 +40,21 @@ figure canvas{display:block;width:100%;min-width:900px;height:auto}
 .note{color:var(--muted);font-size:13.5px;max-width:115ch;margin:0}
 .note b{color:var(--fg);font-weight:600}
 .now{color:var(--now);font-weight:700}
+.hdr-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.runpick{display:flex;align-items:center;gap:8px;font:600 13px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.runpick select{font:400 13px/1.2 var(--mono);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 8px;cursor:pointer;max-width:72vw}
+.runpick select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.runpick.old select{border-color:var(--warn);color:var(--warn);font-weight:600}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>KXMR Time-Height Meteograms</h1>
-    <span class="stamp" id="stamp">Loading…</span>
+    <div class="hdr-r">
+      <label class="runpick" id="runpick">Run <select id="run" aria-label="Model run to show"><option value="">Latest</option></select></label>
+      <span class="stamp" id="stamp">Loading…</span>
+    </div>
   </header>
 
   <div class="bar" role="tablist" aria-label="Model">
@@ -61,40 +69,73 @@ figure canvas{display:block;width:100%;min-width:900px;height:auto}
 
   <figure id="fig"><div class="msg" id="msg">Fetching model data…</div></figure>
 
-  <p class="note">RH ≥70/80/90% shaded green, isotherms +5 to −20 °C (0 °C in blue), wind barbs colored by speed, and the red <span class="now">NOW</span> line at the current time. Every chart is drawn in your browser from the newest run available when the page opens. All six models come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: <b>GFS</b> (NOAA), <b>ECMWF</b> IFS, <b>UKMET</b> (Met Office Global 10 km), <b>ICON</b> (DWD Global), <b>GEM</b> (Environment Canada Global) and <b>HRRR</b> (NOAA 3 km, 48 hours). Each chart uses the pressure levels that model provides.</p>
+  <p class="note">RH ≥70/80/90% shaded green, isotherms +5 to −20 °C (0 °C in blue), wind barbs colored by speed, and the red <span class="now">NOW</span> line at the current time. Every chart is drawn in your browser from the newest run available when the page opens; the <b>Run</b> menu at the top right shows the four runs before it (saved every 30 minutes; GEM runs every 12 hours, HRRR every hour). All six models come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: <b>GFS</b> (NOAA), <b>ECMWF</b> IFS, <b>UKMET</b> (Met Office Global 10 km), <b>ICON</b> (DWD Global), <b>GEM</b> (Environment Canada Global) and <b>HRRR</b> (NOAA 3 km, 48 hours). Each chart uses the pressure levels that model provides.</p>
 </div>
 
-<script src="meteogram.js?v=20261202a"></script>
+<script src="meteogram.js?v=20261202b"></script>
 <script>
 const MODELS = ['gfs', 'ecmwf', 'ukmo', 'icon', 'gem', 'hrrr'];
 const cache = {};
+const RAW = 'https://raw.githubusercontent.com/Astromet/ksc-meteograms/runs/'; // saved runs (archive-runs.yml)
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const runSel = document.getElementById('run'), runPick = document.getElementById('runpick');
+const latestRun = {};   // model -> Date of the newest run (from the live fetch)
+let saved = null;       // model -> [ISO run times] in the archive
+let sel = '';           // '' = latest, else ISO time of the saved run being shown
 const fig = document.getElementById('fig'), msg = document.getElementById('msg');
 const tabs = [...document.querySelectorAll('.tab')];
 const pad = n => String(n).padStart(2, '0');
 let current = 'gfs';
 try { const k = localStorage.getItem('mg-model'); if (MODELS.includes(k)) current = k; } catch (e) {}
 
-function build(m) {
-  if (!cache[m]) cache[m] = buildMeteogram({ model: m, W: 1600, H: 889 }).then(r => {
-    const len = r.hours >= 120 ? Math.round(r.hours / 24) + ' days' : r.hours + ' hours';
-    document.getElementById('s-' + m).textContent = (r.run ? `${pad(r.run.getUTCHours())}Z run · ` : '') + len;
-    return r;
-  }).catch(e => { delete cache[m]; throw e; });
-  return cache[m];
+function loadSaved() {
+  return fetch(RAW + 'index.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : {})
+    .then(j => { saved = (j && j.runs) || {}; }).catch(() => { saved = {}; });
 }
-async function show(m) {
-  current = m;
+function build(m, run) {
+  const key = m + '|' + (run || '');
+  if (!cache[key]) cache[key] = (run
+    ? fetch(`${RAW}${m}/${run.slice(0, 4)}${run.slice(5, 7)}${run.slice(8, 10)}${run.slice(11, 13)}.json`, { cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error(`saved run not found (HTTP ${r.status}).`); return r.json(); })
+        .then(j => buildMeteogram({ model: m, W: 1600, H: 889, data: j, run: j.run }))
+    : buildMeteogram({ model: m, W: 1600, H: 889 }).then(r => {
+        const len = r.hours >= 120 ? Math.round(r.hours / 24) + ' days' : r.hours + ' hours';
+        document.getElementById('s-' + m).textContent = (r.run ? `${pad(r.run.getUTCHours())}Z run · ` : '') + len;
+        if (r.run) latestRun[m] = r.run;
+        if (m === current) fillRuns(m);
+        return r;
+      })
+  ).catch(e => { delete cache[key]; throw e; });
+  return cache[key];
+}
+const fmt = d => `${pad(d.getUTCHours())}Z ${DOW[d.getUTCDay()]} ${pad(d.getUTCDate())} ${MON[d.getUTCMonth()]}`;
+function fillRuns(m) {
+  const lr = latestRun[m];
+  let prev = ((saved || {})[m] || []).map(x => new Date(x)).sort((a, b) => b - a);
+  prev = (lr ? prev.filter(d => d < lr) : prev.slice(1)).slice(0, 4);
+  const ref = lr || ((saved || {})[m] || [])[0] && new Date(saved[m][0]);
+  runSel.innerHTML = '';
+  runSel.add(new Option('Latest' + (lr ? ` · ${fmt(lr)}` : ''), ''));
+  prev.forEach(d => runSel.add(new Option(`${fmt(d)}` + (ref ? ` · ${Math.round((ref - d) / 3600e3)} h earlier` : ''), d.toISOString().slice(0, 19) + 'Z')));
+  if (!prev.length) { const o = new Option(saved ? 'No earlier runs saved yet' : 'Loading earlier runs…', '-'); o.disabled = true; runSel.add(o); }
+  runSel.value = sel; if (runSel.value !== sel) { sel = ''; runSel.value = ''; }
+  runPick.classList.toggle('old', !!sel);
+}
+async function show(m, keepRun) {
+  if (!keepRun) sel = '';
+  current = m; fillRuns(m);
+  const want = sel;
   try { localStorage.setItem('mg-model', m); } catch (e) {}
   tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.k === m)));
   fig.querySelectorAll('canvas').forEach(c => c.remove());
-  msg.hidden = false; msg.className = 'msg'; msg.textContent = 'Fetching model data…';
+  msg.hidden = false; msg.className = 'msg'; msg.textContent = want ? 'Loading saved run…' : 'Fetching model data…';
   try {
-    const r = await build(m);
-    if (current !== m) return;
-    r.canvas.setAttribute('aria-label', `${m.toUpperCase()} time-height meteogram for KXMR`);
+    const r = await build(m, want);
+    if (current !== m || sel !== want) return;
+    r.canvas.setAttribute('aria-label', `${m.toUpperCase()} time-height meteogram for KXMR` + (want ? `, ${fmt(new Date(want))} run` : ''));
     fig.appendChild(r.canvas); msg.hidden = true;
   } catch (e) {
-    if (current !== m) return;
+    if (current !== m || sel !== want) return;
     msg.className = 'msg err'; msg.textContent = 'Could not load this model: ' + e.message + ' Try Refresh data in a minute.';
   }
 }
@@ -109,9 +150,10 @@ document.querySelector('.bar').addEventListener('keydown', e => {
   const i = MODELS.indexOf(current), n = MODELS[(i + (e.key === 'ArrowRight' ? 1 : MODELS.length - 1)) % MODELS.length];
   show(n); document.getElementById('t-' + n).focus();
 });
-document.getElementById('refresh').addEventListener('click', () => { for (const k in cache) delete cache[k]; stamp(); show(current).then(prefetch); });
+runSel.addEventListener('change', () => { sel = runSel.value === '-' ? '' : runSel.value; show(current, true); });
+document.getElementById('refresh').addEventListener('click', () => { for (const k in cache) delete cache[k]; stamp(); loadSaved().then(() => fillRuns(current)); show(current, true).then(prefetch); });
 async function prefetch() { for (const m of MODELS) if (m !== current) { try { await build(m); } catch (e) {} } }
-stamp(); show(current).then(prefetch);
+stamp(); loadSaved().then(() => fillRuns(current)); show(current).then(prefetch);
 </script>
 </body>
 </html>

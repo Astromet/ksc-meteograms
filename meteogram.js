@@ -15,7 +15,8 @@ async function buildMeteogram(opts) {
   const V = ['temperature', 'relative_humidity', 'wind_speed', 'wind_direction', 'geopotential_height'];
   const hourly = V.flatMap(v => L.map(l => `${v}_${l}hPa`)).join(',');
   const url = `https://api.open-meteo.com/v1/${M.api}?latitude=${o.lat}&longitude=${o.lon}&hourly=${hourly}&models=${M.mdl}&forecast_days=${o.days + 1}&wind_speed_unit=kn&timezone=GMT`;
-  let d = null, lastErr = '', run = null;
+  // o.data / o.run: draw a saved run (Open-Meteo response + its run time) instead of fetching the latest
+  let d = o.data || null, lastErr = '', run = o.run ? new Date(o.run) : null;
 
   for (let k = 0; k < 4 && !d; k++) {
     if (k) await new Promise(r => setTimeout(r, 10000 * k));
@@ -31,10 +32,10 @@ async function buildMeteogram(opts) {
   // keep only the pressure levels this model actually provides
   L = L.filter(l => (d.hourly[`temperature_${l}hPa`] || []).some(v => v != null));
   if (L.length < 5) throw new Error('model returned too few pressure levels');
-  try { const ac2 = new AbortController(); setTimeout(() => ac2.abort(), 30000); const m = await fetch(`https://api.open-meteo.com/data/${M.meta}/static/meta.json`, {signal: ac2.signal}).then(r => r.json()); run = new Date(m.last_run_initialisation_time * 1000); } catch (e) {}
+  if (!o.data) try { const ac2 = new AbortController(); setTimeout(() => ac2.abort(), 30000); const m = await fetch(`https://api.open-meteo.com/data/${M.meta}/static/meta.json`, {signal: ac2.signal}).then(r => r.json()); run = new Date(m.last_run_initialisation_time * 1000); } catch (e) {}
   // 3-hourly from run time (or start of day) for `days` days
   const times = d.hourly.time.map(t => new Date(t + ':00Z'));
-  if (run && Date.now() - run.getTime() > 36 * 3600e3) run = null; // stale run time from the API: ignore it
+  if (!o.data && run && Date.now() - run.getTime() > 36 * 3600e3) run = null; // stale run time from the API: ignore it
   const t0 = run ? run.getTime() : Math.floor((Date.now() - 3 * 3600e3) / (3 * 3600e3)) * 3 * 3600e3;
   const idx = [];
   times.forEach((t, i) => { const dt = (t.getTime() - t0) / 3600e3; if (dt >= 0 && dt <= o.days * 24 && t.getUTCHours() % 3 === 0 && d.hourly[`temperature_850hPa`][i] != null) idx.push(i); });
