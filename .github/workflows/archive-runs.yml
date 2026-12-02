@@ -1,16 +1,22 @@
 name: Save model runs for the run menu
 
-# Every 15 minutes, save any new model run (scripts/archive_runs.py) to the `runs`
-# branch, keeping the latest 5 per model. The dashboard's run menu reads them from
-# raw.githubusercontent.com. The branch is rewritten as a single commit each time,
-# so it never builds up history.
+# Saves each new model run (scripts/archive_runs.py) to the `runs` branch, keeping the
+# latest 5 per model; the dashboard's run menu reads them from raw.githubusercontent.com.
+# The branch is rewritten as a single commit each time, so it never builds up history.
+#
+# GitHub's own cron is best-effort and can skip or delay scheduled runs by hours, and an
+# HRRR 00/06/12/18Z run is the newest for only about an hour. So this job is its own
+# scheduler: it stays running (~5h45m), checks for new runs every 10 minutes, then starts
+# its successor. The cron below only restarts the chain if it ever breaks; a copy that
+# starts while another is running waits in the concurrency queue and then exits.
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *"   # every 15 min: an HRRR 00/06/12/18Z run is the newest for only about an hour
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: archive-runs
@@ -19,25 +25,36 @@ concurrency:
 jobs:
   save:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
-      - name: Get the saved runs
+      - name: Save new runs every 10 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          if git fetch --depth 1 origin runs; then
-            git worktree add --detach store FETCH_HEAD
-          else
-            mkdir store
-          fi
-      - name: Save new runs
-        run: python3 scripts/archive_runs.py store
-      - name: Publish to the runs branch
-        run: |
-          export GIT_DIR="$RUNNER_TEMP/runs.git" GIT_WORK_TREE="$PWD/store"
-          git init -q -b runs
-          git add -A
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Saved model runs $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -f \
-            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" runs:runs
+          # a chain run already started after this one was queued? then stop
+          newer=$(gh api "repos/$GH_REPO/actions/workflows/archive-runs.yml/runs?status=completed&per_page=5" \
+                    -q "[.workflow_runs[] | select(.id > $RUN_ID)] | length" 2>/dev/null || echo 0)
+          if [ "${newer:-0}" -gt 0 ]; then echo "a newer run already finished; exiting"; exit 0; fi
+
+          mkdir -p store
+          if git fetch -q --depth 1 origin runs; then git archive FETCH_HEAD | tar -x -C store; fi
+
+          publish() {
+            rm -rf "$RUNNER_TEMP/runs.git"
+            GIT_DIR="$RUNNER_TEMP/runs.git" GIT_WORK_TREE="$PWD/store" sh -c '
+              git init -q -b runs && git add -A &&
+              git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -m "Saved model runs $(date -u +%Y-%m-%dT%H:%MZ)" &&
+              git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" runs:runs'
+          }
+
+          stop=$(( $(date +%s) + 340 * 60 ))
+          while [ "$(date +%s)" -lt "$stop" ]; do
+            out=$(python3 scripts/archive_runs.py store 2>&1); echo "$(date -u +%H:%MZ)"; echo "$out" | sed 's/^/  /'
+            if echo "$out" | grep -q ": saved"; then publish && echo "  published"; fi
+            sleep $(( 600 - $(date +%s) % 600 + 30 ))   # next check at :00:30, :10:30, ...
+          done
+          gh workflow run archive-runs.yml --ref main && echo "started the next run"
