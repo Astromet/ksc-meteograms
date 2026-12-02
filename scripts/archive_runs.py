@@ -5,7 +5,7 @@ Run by .github/workflows/archive-runs.yml every 30 minutes. For each model it re
 Open-Meteo's run metadata; when a run is not saved yet it fetches the same data the
 dashboard fetches (meteogram.js) and writes it, trimmed to the hours the chart draws,
 to <out>/<model>/<YYYYMMDDHH>.json. It keeps the newest KEEP runs per model and
-rewrites <out>/index.json (HRRR keeps 26, so the menu can offer 6/12/18/24 h back), which the dashboard reads to fill its run menu.
+rewrites <out>/index.json (for HRRR only its 00/06/12/18Z runs are saved), which the dashboard reads to fill its run menu.
 
 Usage: archive_runs.py OUT_DIR
 """
@@ -17,8 +17,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 KEEP = 5  # the latest run + the 4 before it
-# HRRR runs hourly; the menu shows the runs 6/12/18/24 h before the latest, so keep a day of runs
-KEEP_BY_MODEL = {"hrrr": 26}
+# the run menu offers only 00/06/12/18Z runs, so for HRRR (hourly) save just those
+SYNOPTIC_ONLY = {"hrrr"}
 LAT, LON = 28.4676, -80.5668
 FULL = [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150]
 # must match MODELS in meteogram.js (api, model, metadata name, levels, hours kept, hour step)
@@ -58,6 +58,8 @@ def save_run(out, key):
     run = datetime.fromtimestamp(m["last_run_initialisation_time"], timezone.utc)
     if datetime.now(timezone.utc) - run > timedelta(hours=60):
         return f"{key}: run metadata is stale ({run:%Y-%m-%d %HZ}), skipped"
+    if key in SYNOPTIC_ONLY and run.hour % 6:
+        return f"{key}: {run:%d/%HZ} is not a 00/06/12/18Z run, not saved"
     name = f"{run:%Y%m%d%H}.json"
     path = os.path.join(out, key, name)
     if os.path.exists(path):
@@ -98,7 +100,11 @@ def main():
             print(f"{key}: ERROR {e}")
         folder = os.path.join(out, key)
         files = sorted(os.listdir(folder), reverse=True) if os.path.isdir(folder) else []
-        keep_n = KEEP_BY_MODEL.get(key, KEEP)
+        if key in SYNOPTIC_ONLY:
+            for f in [f for f in files if int(f[8:10]) % 6]:
+                os.remove(os.path.join(folder, f))
+            files = [f for f in files if int(f[8:10]) % 6 == 0]
+        keep_n = KEEP
         for old in files[keep_n:]:
             os.remove(os.path.join(folder, old))
         index[key] = [f"{f[:4]}-{f[4:6]}-{f[6:8]}T{f[8:10]}:00:00Z" for f in files[:keep_n]]

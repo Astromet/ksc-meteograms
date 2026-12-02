@@ -70,7 +70,7 @@ figure canvas{display:block;width:100%;min-width:900px;height:auto}
 
   <figure id="fig"><div class="msg" id="msg">Fetching model data…</div></figure>
 
-  <p class="note">RH ≥70/80/90% shaded green, isotherms +5 to −20 °C (0 °C in blue), wind barbs colored by speed, and the red <span class="now">NOW</span> line at the current time. Every chart is drawn in your browser from the newest run available when the page opens; the <b>Run</b> menu at the top right shows the four runs before it (saved every 30 minutes; for GEM those go back 48 hours since it runs every 12 hours, and for HRRR the menu offers the runs 6, 12, 18 and 24 hours before the latest). All seven models come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: <b>GFS</b> (NOAA), <b>ECMWF</b> IFS, <b>UKMET</b> (Met Office Global 10 km), <b>ICON</b> (DWD Global), <b>GEM</b> (Environment Canada Global) <b>HRRR</b> (NOAA 3 km, 48 hours) and <b>RRFS</b> (NOAA 3 km, 84 hours; its 00/06/12/18Z runs, which reach Open-Meteo about 9 hours after they start). Each chart uses the pressure levels that model provides.</p>
+  <p class="note">RH ≥70/80/90% shaded green, isotherms +5 to −20 °C (0 °C in blue), wind barbs colored by speed, and the red <span class="now">NOW</span> line at the current time. Every chart is drawn in your browser from the newest run available when the page opens; the <b>Run</b> menu at the top right shows the four runs before it (the 00, 06, 12 and 18Z runs from the 24 hours before it, the same times for every model; saved every 30 minutes; GEM runs only at 00 and 12Z). All seven models come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: <b>GFS</b> (NOAA), <b>ECMWF</b> IFS, <b>UKMET</b> (Met Office Global 10 km), <b>ICON</b> (DWD Global), <b>GEM</b> (Environment Canada Global) <b>HRRR</b> (NOAA 3 km, 48 hours) and <b>RRFS</b> (NOAA 3 km, 84 hours; its 00/06/12/18Z runs, which reach Open-Meteo about 9 hours after they start). Each chart uses the pressure levels that model provides.</p>
 </div>
 
 <script src="meteogram.js?v=20261202c"></script>
@@ -114,12 +114,11 @@ function fillRuns(m) {
   const lr = latestRun[m];
   const all = ((saved || {})[m] || []).map(x => new Date(x)).sort((a, b) => b - a);
   const ref = lr || all[0];
-  let prev;
-  if (m === 'hrrr') { // hourly model: offer the runs 6, 12, 18 and 24 h before the latest, like the 6-hourly models
-    prev = ref ? [6, 12, 18, 24].map(h => all.find(d => Math.abs(ref - d - h * 3600e3) < 1800e3)).filter(Boolean) : [];
-  } else {
-    prev = (lr ? all.filter(d => d < lr) : all.slice(1)).slice(0, 4);
-  }
+  // every model offers the same times: the four 00/06/12/18Z cycles before its latest run (the prior 24 h);
+  // GEM runs only at 00/12Z, so it has two of them
+  const H6 = 6 * 3600e3;
+  let c0 = ref ? Math.floor(ref.getTime() / H6) * H6 : 0; if (ref && c0 === ref.getTime()) c0 -= H6;
+  const prev = ref ? [0, 1, 2, 3].map(k => all.find(d => d.getTime() === c0 - k * H6)).filter(Boolean) : [];
   runSel.innerHTML = '';
   runSel.add(new Option('Latest' + (lr ? ` · ${fmt(lr)}` : ''), ''));
   prev.forEach(d => runSel.add(new Option(`${fmt(d)}` + (ref ? ` · ${Math.round((ref - d) / 3600e3)} h earlier` : ''), d.toISOString().slice(0, 19) + 'Z')));
