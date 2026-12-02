@@ -5,7 +5,7 @@ Run by .github/workflows/archive-runs.yml every 30 minutes. For each model it re
 Open-Meteo's run metadata; when a run is not saved yet it fetches the same data the
 dashboard fetches (meteogram.js) and writes it, trimmed to the hours the chart draws,
 to <out>/<model>/<YYYYMMDDHH>.json. It keeps the newest KEEP runs per model and
-rewrites <out>/index.json, which the dashboard reads to fill its run menu.
+rewrites <out>/index.json (HRRR keeps 26, so the menu can offer 6/12/18/24 h back), which the dashboard reads to fill its run menu.
 
 Usage: archive_runs.py OUT_DIR
 """
@@ -17,6 +17,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 KEEP = 5  # the latest run + the 4 before it
+# HRRR runs hourly; the menu shows the runs 6/12/18/24 h before the latest, so keep a day of runs
+KEEP_BY_MODEL = {"hrrr": 26}
 LAT, LON = 28.4676, -80.5668
 FULL = [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150]
 # must match MODELS in meteogram.js (api, model, metadata name, levels, hours kept, hour step)
@@ -96,9 +98,10 @@ def main():
             print(f"{key}: ERROR {e}")
         folder = os.path.join(out, key)
         files = sorted(os.listdir(folder), reverse=True) if os.path.isdir(folder) else []
-        for old in files[KEEP:]:
+        keep_n = KEEP_BY_MODEL.get(key, KEEP)
+        for old in files[keep_n:]:
             os.remove(os.path.join(folder, old))
-        index[key] = [f"{f[:4]}-{f[4:6]}-{f[6:8]}T{f[8:10]}:00:00Z" for f in files[:KEEP]]
+        index[key] = [f"{f[:4]}-{f[4:6]}-{f[6:8]}T{f[8:10]}:00:00Z" for f in files[:keep_n]]
     with open(os.path.join(out, "index.json"), "w") as f:
         json.dump({"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "runs": index}, f, indent=1)
 
