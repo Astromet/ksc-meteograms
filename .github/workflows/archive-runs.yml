@@ -1,12 +1,12 @@
 name: Save model runs for the run menu
 
-# Every 30 minutes, save any new model run (scripts/archive_runs.py) to the `runs`
+# Every 15 minutes, save any new model run (scripts/archive_runs.py) to the `runs`
 # branch, keeping the latest 5 per model. The dashboard's run menu reads them from
 # raw.githubusercontent.com. The branch is rewritten as a single commit each time,
 # so it never builds up history.
 on:
   schedule:
-    - cron: "11,41 * * * *"
+    - cron: "4,19,34,49 * * * *"   # every 15 min: an HRRR 00/06/12/18Z run is the newest for only about an hour
   workflow_dispatch:
 
 permissions:
