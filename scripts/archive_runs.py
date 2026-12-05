@@ -64,7 +64,7 @@ def save_run(out, key):
     path = os.path.join(out, key, name)
     if os.path.exists(path):
         return f"{key}: {run:%d/%HZ} already saved"
-    hourly = ",".join(f"{v}_{l}hPa" for v in VARS for l in levels)
+    hourly = ",".join(f"{v}_{l}hPa" for v in VARS for l in levels) + ",wind_speed_10m,wind_gusts_10m"
     d = get_json(f"https://api.open-meteo.com/v1/{api}?latitude={LAT}&longitude={LON}&hourly={hourly}"
                  f"&models={mdl}&forecast_days=8&wind_speed_unit=kn&timezone=GMT")
     h = d["hourly"]
