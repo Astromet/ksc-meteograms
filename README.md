@@ -14,7 +14,7 @@ Live time-height meteograms for KXMR (Cape Canaveral SFS) from seven models, dra
 | HRRR 3 km | Open-Meteo | 48 hours |
 | RRFS 3 km (00/06/12/18Z runs) | Open-Meteo | 84 hours |
 
-Shading: RH ≥70/80/90%. Isotherms +5 to −20 °C (0 °C blue). Wind barbs colored by speed. Red NOW line at the current time.
+Shading: RH ≥70/80/90%. Isotherms +5 to −20 °C (0 °C blue). Wind barbs colored by speed. Red NOW line at the current time. Along the bottom, the model's 10-m wind speed (green line) and gusts (blue +), in knots.
 
 `index.html` loads `meteogram.js`, which fetches the newest run and draws the chart in the browser.
 
